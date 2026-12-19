@@ -50,6 +50,20 @@ pnpm start
 
 Set `GROQ_KEY` (and optionally `GROQ_MODEL`), plus `MCP_SERVER_URL`, in `.env`.
 
+### On a VM with PM2
+
+```sh
+npm i -g pm2
+curl -LsSf https://astral.sh/uv/install.sh | sh   # if uv isn't installed
+pnpm install && pnpm build
+pm2 start ecosystem.config.cjs   # starts `mcp` (127.0.0.1:3100) and `web` (:3000)
+pm2 save && pm2 startup          # restart on reboot (run the command it prints)
+```
+
+If PM2 can't find `uv`, start it with `UV_BIN=$(which uv) pm2 start ecosystem.config.cjs`.
+After pulling changes: `pnpm install && pnpm build && pm2 reload ecosystem.config.cjs`.
+Logs: `pm2 logs`.
+
 ## Study recommendations
 
 When the user asks what to study (e.g. "what should I study?", "recommend a
