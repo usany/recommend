@@ -4,35 +4,39 @@ A Next.js chat UI backed by Groq (via the OpenAI SDK), with degree
 recommendations served by a separate Python MCP server.
 
 ```
-Browser ──▶ Next.js /api/chat ──▶ Groq
+Browser ──▶ Next.js /api/chat ──▶ Groq (tool-calling loop)
                          │
-                         └──▶ MCP client ──▶ Python MCP server (recommend_study)
+                         └──▶ MCP client ──▶ Python MCP server (mcp/server.py)
                                                   └──▶ colleges.json (+ offerings)
 ```
 
 The browser only talks to the Next.js API routes. The model is reached
 server-side (`lib/openai.ts`), so the API key never reaches the browser.
-Degree recommendations are exposed as an MCP **tool** (not OpenAI
-function-calling): the Next.js server is an MCP *client* that calls the Python
-server over Streamable HTTP.
+
+The chat uses MCP as intended: on connect, `lib/mcp.ts` reads the server's
+instructions and discovers its tools with `listTools`, and the route offers
+those tools to the model as native tool definitions. The model picks the tools
+and arguments itself, in a loop of up to five rounds, and answers from their
+results. Adding or changing a tool in `mcp/server.py` needs no client change.
+How to use the tools (canonical Korean names, which tool fits which question,
+the department list) lives in the server's instructions and tool descriptions;
+the app prompt in `app/api/chat/route.ts` only covers presentation and
+language. `fetch_text` is not offered to the chat model, because it would let
+chat users make the server fetch arbitrary URLs.
 
 ## Development
 
 ```sh
 pnpm install
+pnpm dev                  # runs the MCP server (uv) and `next dev` together
 ```
 
-Start the MCP server (uses `uv`, no venv, no requirements.txt — dependencies
-are declared inline in `mcp/server.py`):
+The MCP server uses `uv` (no venv, no requirements.txt — dependencies are
+declared inline in `mcp/server.py`) and serves http://127.0.0.1:3100/mcp. To
+run it on its own:
 
 ```sh
-uv run mcp/server.py      # serves http://127.0.0.1:3001/mcp
-```
-
-Start the app:
-
-```sh
-pnpm dev                  # runs `next dev`
+uv run mcp/server.py
 ```
 
 ## Production
@@ -48,12 +52,11 @@ Set `GROQ_KEY` (and optionally `GROQ_MODEL`), plus `MCP_SERVER_URL`, in `.env`.
 ## Study recommendations
 
 When the user asks what to study (e.g. "what should I study?", "recommend a
-major"), the chat calls the `search_catalogue` MCP tool (`mcp/server.py`), which
-matches the user's interest against `colleges.json` and returns ranked
-departments with their credit requirements. The Next.js server attaches the
-full catalogue alongside those matches as system context and instructs the
-model to recommend at least three degrees — leading with the direct matches
-and filling in with related departments when there are fewer than three.
+major"), the model calls the `search_catalogue` MCP tool (`mcp/server.py`) with
+a Korean summary of the interest, which ranks departments in `colleges.json`,
+together with `get_catalogue` for related departments. The app prompt asks for
+at least three degrees — leading with the direct matches and filling in with
+related departments when there are fewer than three.
 
 ## Lecture timetable (`offerings` in `colleges.json`)
 
@@ -100,11 +103,8 @@ is reported and skipped rather than failing the whole run.
 
 The merge is textual: only the trailing `offerings` member is rewritten, so the
 hand-curated `departments` section keeps its formatting.
-`lib/catalogue.ts` exposes the result through `loadOfferings()` (map by term
-code), `latestOfferings()` and `lecturesForDegree(degree, termCode?)`.
-
 When a user asks which lectures a department offers ("what lectures does the
-Big Data department have?"), the chat calls the `get_lectures` MCP tool
+Big Data department have?"), the model calls the `get_lectures` MCP tool
 (`mcp/server.py`) — a read of the `offerings` data, not a website scrape — and
 answers with the course list, translating Korean course titles to English when
 the user writes in English.
