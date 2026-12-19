@@ -29,7 +29,8 @@ Tools:
     search_catalogue   — fuzzy-match departments by interest/college (canonical Korean).
     get_department     — fetch a department's live homepage intro (structured).
     get_curriculum     — fetch a department's curriculum/courses pages (structured).
-    fetch_text         — generic web-page text extraction (any URL).
+    get_lectures       — lectures a department offers, from the crawled timetable.
+    fetch_text         — web-page text extraction for Kyung Hee (khu.ac.kr) pages.
 
 Every tool declares typed input/output schemas, so a client can introspect the
 tool surface without out-of-band knowledge of name or argument shape.
@@ -47,15 +48,6 @@ from selectolax.lexbor import LexborHTMLParser
 
 from mcp.server import MCPServer
 
-mcp = MCPServer(
-    name="kyunghee-catalogue",
-    instructions=(
-        "A college catalogue and department-homepage tool for Kyung Hee "
-        "University. Call `get_catalogue` first to discover departments; use "
-        "`search_catalogue` to match a user's interest; use `get_department` / "
-        "`get_curriculum` to fetch live pages; use `fetch_text` for any URL."
-    ),
-)
 
 COLLEGES_PATH = Path(__file__).resolve().parent / "colleges.json"
 
@@ -279,6 +271,23 @@ def _js_redirect_url(html: str, base_url: str) -> str | None:
     return str(httpx.URL(base_url).join(target))
 
 
+# `fetch_text` takes a URL straight from the client (ultimately a chat user),
+# so it may only reach Kyung Hee sites. Without this, a user could make the
+# server request internal addresses (cloud metadata, localhost services).
+_ALLOWED_DOMAIN = "khu.ac.kr"
+
+
+def _is_allowed_host(host: str | None) -> bool:
+    host = (host or "").lower().rstrip(".")
+    return host == _ALLOWED_DOMAIN or host.endswith("." + _ALLOWED_DOMAIN)
+
+
+def _require_allowed_host(request: httpx.Request) -> None:
+    """httpx request hook: refuse any request, including redirects, off-domain."""
+    if not _is_allowed_host(request.url.host):
+        raise ValueError(f"only {_ALLOWED_DOMAIN} pages can be fetched, not {request.url.host!r}")
+
+
 def _fetch_page(url: str, max_chars: int = 6000) -> str | None:
     headers = {
         "User-Agent": (
@@ -288,7 +297,13 @@ def _fetch_page(url: str, max_chars: int = 6000) -> str | None:
         "Accept": "text/html,application/xhtml+xml",
         "Accept-Language": "ko,en;q=0.8",
     }
-    with httpx.Client(timeout=15.0, follow_redirects=True, verify=False, headers=headers) as client:
+    with httpx.Client(
+        timeout=15.0,
+        follow_redirects=True,
+        verify=False,
+        headers=headers,
+        event_hooks={"request": [_require_allowed_host]},
+    ) as client:
         resp = client.get(url)
         resp.raise_for_status()
         charset_hint = None
@@ -406,6 +421,37 @@ def _fetch_department_text(url: str, max_chars: int = 6000) -> str | None:
         return text
 
 
+def _instructions() -> str:
+    """Server instructions sent to every client on connect, with the department list."""
+    departments = "\n".join(f"{e['degree']} — {e['college']}" for e in _load_entries())
+    return (
+        "Catalogue and department-homepage tools for Kyung Hee University.\n"
+        "- All names are canonical Korean strings from the catalogue (e.g. "
+        "'수학과', '이과대학'). Translate the user's wording into Korean before "
+        "calling a tool ('math' -> '수학과', 'college of science' -> '이과대학').\n"
+        "- Use the exact degree names from the list at the end of these "
+        "instructions; there is no need to look them up first.\n"
+        "- What to study / which major fits an interest: call `search_catalogue` "
+        "(a short Korean summary of the interest) and `get_catalogue` (credits "
+        "and URLs of related departments) together in one turn.\n"
+        "- Full list of departments with credits and homepages: `get_catalogue`.\n"
+        "- Introduction or general details of one department: `get_department`.\n"
+        "- Curriculum, 교과과정/교육과정, 이수체계, graduation requirements "
+        "(졸업요건) or required credits: `get_curriculum`.\n"
+        "- Lectures/classes/timetable a department offers (강의, 수업, 시간표, "
+        "개설강좌): `get_lectures` (not the website).\n"
+        "- If a tool returns error 'not_found', call `get_catalogue` and retry "
+        "with the exact degree name.\n"
+        "- `fetch_text` reads any other Kyung Hee (khu.ac.kr) page, such as a "
+        "link found in a department's page; other sites are refused.\n\n"
+        "Every department (canonical degree — college), one per line:\n"
+        + departments
+    )
+
+
+mcp = MCPServer(name="kyunghee-catalogue", instructions=_instructions())
+
+
 # ---------------------------------------------------------------------------
 # Tools. Note: `structured_output=True` + return type annotations expose the
 # tool's output schema to clients via `listTools`, making these reusable.
@@ -432,8 +478,9 @@ def get_catalogue() -> list[dict[str, Any]]:
     structured_output=True,
     description=(
         "Fuzzy-match departments against a free-text interest. Matches against "
-        "the canonical Korean department/college names, so translate the "
-        "user's language to Korean first (the chat pipeline does this). "
+        "the canonical Korean department/college names, so `interest` must be "
+        "Korean: translate the user's wording first (e.g. 'math data' -> "
+        "'수학 데이터'). "
         "Optionally restrict to a college. Returns a JSON array of matching "
         "{degree, college, url, macro_credits, micro_credits} objects, best "
         "match first, or an empty array when nothing matches. This is a search "
@@ -477,9 +524,10 @@ def search_catalogue(
     structured_output=True,
     description=(
         "Resolve a canonical Korean degree name to a department and fetch its "
-        "live homepage introduction. Returns a JSON object {degree, college, "
-        "url, text} where text is the cleaned page content (may be empty if "
-        "fetch failed)."
+        "live homepage introduction. Use for general questions about one "
+        "department. Returns a JSON object {degree, college, url, text, error} "
+        "where text is the cleaned page content (may be empty if the fetch "
+        "failed)."
     ),
 )
 def get_department(
@@ -516,8 +564,10 @@ def get_department(
     structured_output=True,
     description=(
         "Resolve a canonical Korean degree name and fetch its curriculum/courses/"
-        "graduation-requirement pages. Returns a JSON object {degree, college, "
-        "url, text, pages} where pages is a list of the sub-page URLs used."
+        "graduation-requirement pages. Use for questions about a department's "
+        "curriculum, courses, 졸업요건 or required credits. Returns a JSON "
+        "object {degree, college, url, text, pages, error} where pages is a "
+        "list of the sub-page URLs used."
     ),
 )
 def get_curriculum(
@@ -672,20 +722,27 @@ def get_lectures(
     title="Fetch web page text (generic)",
     structured_output=True,
     description=(
-        "Fetch any http(s) URL and return its cleaned, readable text. This is a "
-        "generic web-extraction tool, not specific to Kyung Hee. Returns a JSON "
-        "object {url, text} (text may be empty if extraction failed)."
+        "Fetch a Kyung Hee University web page (any http(s) URL on khu.ac.kr "
+        "or its subdomains) and return its cleaned, readable text. URLs on "
+        "other sites are refused. Returns a JSON object {url, text} (text may "
+        "be empty if extraction failed)."
     ),
 )
 def fetch_text(
-    url: Annotated[str, "A full http(s) URL to fetch."],
+    url: Annotated[str, "A full http(s) URL on khu.ac.kr to fetch."],
 ) -> dict[str, str]:
-    """Fetch arbitrary URL text as a structured object."""
+    """Fetch a khu.ac.kr page's text as a structured object."""
     u = (url or "").strip()
     if not u:
         return {"url": u, "text": ""}
     if not (u.startswith("http://") or u.startswith("https://")):
         return {"url": u, "text": f"Unsupported URL scheme: {u!r}."}
+    try:
+        host = httpx.URL(u).host
+    except Exception:  # noqa: BLE001
+        return {"url": u, "text": f"Invalid URL: {u!r}."}
+    if not _is_allowed_host(host):
+        return {"url": u, "text": f"Refused: only {_ALLOWED_DOMAIN} pages can be fetched."}
     try:
         text = _fetch_page(u)
     except Exception as exc:  # noqa: BLE001
