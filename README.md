@@ -21,8 +21,9 @@ results. Adding or changing a tool in `mcp/server.py` needs no client change.
 How to use the tools (canonical Korean names, which tool fits which question,
 the department list) lives in the server's instructions and tool descriptions;
 the app prompt in `app/api/chat/route.ts` only covers presentation and
-language. `fetch_text` is not offered to the chat model, because it would let
-chat users make the server fetch arbitrary URLs.
+language, and names no tools. `fetch_text` only fetches `khu.ac.kr` pages: the
+server checks every request, redirects included, so chat users cannot make it
+fetch other or internal addresses.
 
 ## Development
 

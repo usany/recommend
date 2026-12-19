@@ -30,7 +30,7 @@ Tools:
     get_department     — fetch a department's live homepage intro (structured).
     get_curriculum     — fetch a department's curriculum/courses pages (structured).
     get_lectures       — lectures a department offers, from the crawled timetable.
-    fetch_text         — generic web-page text extraction (any URL).
+    fetch_text         — web-page text extraction for Kyung Hee (khu.ac.kr) pages.
 
 Every tool declares typed input/output schemas, so a client can introspect the
 tool surface without out-of-band knowledge of name or argument shape.
@@ -271,6 +271,23 @@ def _js_redirect_url(html: str, base_url: str) -> str | None:
     return str(httpx.URL(base_url).join(target))
 
 
+# `fetch_text` takes a URL straight from the client (ultimately a chat user),
+# so it may only reach Kyung Hee sites. Without this, a user could make the
+# server request internal addresses (cloud metadata, localhost services).
+_ALLOWED_DOMAIN = "khu.ac.kr"
+
+
+def _is_allowed_host(host: str | None) -> bool:
+    host = (host or "").lower().rstrip(".")
+    return host == _ALLOWED_DOMAIN or host.endswith("." + _ALLOWED_DOMAIN)
+
+
+def _require_allowed_host(request: httpx.Request) -> None:
+    """httpx request hook: refuse any request, including redirects, off-domain."""
+    if not _is_allowed_host(request.url.host):
+        raise ValueError(f"only {_ALLOWED_DOMAIN} pages can be fetched, not {request.url.host!r}")
+
+
 def _fetch_page(url: str, max_chars: int = 6000) -> str | None:
     headers = {
         "User-Agent": (
@@ -280,7 +297,13 @@ def _fetch_page(url: str, max_chars: int = 6000) -> str | None:
         "Accept": "text/html,application/xhtml+xml",
         "Accept-Language": "ko,en;q=0.8",
     }
-    with httpx.Client(timeout=15.0, follow_redirects=True, verify=False, headers=headers) as client:
+    with httpx.Client(
+        timeout=15.0,
+        follow_redirects=True,
+        verify=False,
+        headers=headers,
+        event_hooks={"request": [_require_allowed_host]},
+    ) as client:
         resp = client.get(url)
         resp.raise_for_status()
         charset_hint = None
@@ -419,7 +442,8 @@ def _instructions() -> str:
         "개설강좌): `get_lectures` (not the website).\n"
         "- If a tool returns error 'not_found', call `get_catalogue` and retry "
         "with the exact degree name.\n"
-        "- `fetch_text` reads any other web page.\n\n"
+        "- `fetch_text` reads any other Kyung Hee (khu.ac.kr) page, such as a "
+        "link found in a department's page; other sites are refused.\n\n"
         "Every department (canonical degree — college), one per line:\n"
         + departments
     )
@@ -698,20 +722,27 @@ def get_lectures(
     title="Fetch web page text (generic)",
     structured_output=True,
     description=(
-        "Fetch any http(s) URL and return its cleaned, readable text. This is a "
-        "generic web-extraction tool, not specific to Kyung Hee. Returns a JSON "
-        "object {url, text} (text may be empty if extraction failed)."
+        "Fetch a Kyung Hee University web page (any http(s) URL on khu.ac.kr "
+        "or its subdomains) and return its cleaned, readable text. URLs on "
+        "other sites are refused. Returns a JSON object {url, text} (text may "
+        "be empty if extraction failed)."
     ),
 )
 def fetch_text(
-    url: Annotated[str, "A full http(s) URL to fetch."],
+    url: Annotated[str, "A full http(s) URL on khu.ac.kr to fetch."],
 ) -> dict[str, str]:
-    """Fetch arbitrary URL text as a structured object."""
+    """Fetch a khu.ac.kr page's text as a structured object."""
     u = (url or "").strip()
     if not u:
         return {"url": u, "text": ""}
     if not (u.startswith("http://") or u.startswith("https://")):
         return {"url": u, "text": f"Unsupported URL scheme: {u!r}."}
+    try:
+        host = httpx.URL(u).host
+    except Exception:  # noqa: BLE001
+        return {"url": u, "text": f"Invalid URL: {u!r}."}
+    if not _is_allowed_host(host):
+        return {"url": u, "text": f"Refused: only {_ALLOWED_DOMAIN} pages can be fetched."}
     try:
         text = _fetch_page(u)
     except Exception as exc:  # noqa: BLE001

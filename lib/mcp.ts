@@ -5,13 +5,6 @@ import type { ChatCompletionFunctionTool } from 'openai/resources/chat/completio
 
 const MCP_SERVER_URL = process.env.MCP_SERVER_URL ?? 'http://127.0.0.1:3100/mcp'
 
-/**
- * Server tools the chat model is never offered. `fetch_text` fetches any URL,
- * which would let a chat user make this server request arbitrary (including
- * internal) addresses.
- */
-const EXCLUDED_TOOLS = new Set(['fetch_text'])
-
 /** Cap on a single tool result passed back to the model. */
 const MAX_RESULT_CHARS = 60_000
 
@@ -37,16 +30,14 @@ function connect(): Promise<Connection> {
       return {
         client,
         instructions: client.getInstructions() ?? '',
-        tools: tools
-          .filter((t) => !EXCLUDED_TOOLS.has(t.name))
-          .map((t) => ({
-            type: 'function' as const,
-            function: {
-              name: t.name,
-              description: t.description ?? t.title ?? t.name,
-              parameters: t.inputSchema as Record<string, unknown>,
-            },
-          })),
+        tools: tools.map((t) => ({
+          type: 'function' as const,
+          function: {
+            name: t.name,
+            description: t.description ?? t.title ?? t.name,
+            parameters: t.inputSchema as Record<string, unknown>,
+          },
+        })),
       }
     })()
     _connection.catch(() => {
