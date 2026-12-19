@@ -127,38 +127,4 @@ What it does:
    the site has since renamed are handled by `RENAMES`, and anything still
    unmatched is reported as `! not offered this term`.
 
-`colleges.json` shape:
-
-```jsonc
-{
-  "departments": {
-    "경제학과": { "college": "정경대학", "url": "https://econ.khu.ac.kr",
-                 "credits1": 39, "credits2": 21 }
-  },
-  "offerings": {
-    "202610": { "source": "...", "year": 2026, "term": 10, "termCode": "202610",
-                "semester": "2026-1학기", "fetchedAt": "...",
-                "fieldGbLegend": {...}, "colleges": [...] },
-    "202620": {
-      "source": "https://sugang.khu.ac.kr/core?attribute=lectListJson",
-      "year": 2026, "term": 20, "termCode": "202620",
-      "semester": "2026-2학기", "fetchedAt": "2026-11-09T09:47:02.986Z",
-      "fieldGbLegend": { "05": { "ko": "전공선택", "en": "Elective Major Studies" } },
-      "colleges": [
-        { "college": "College of Politics & Economics", "collegeKo": "정경대학",
-          "collegeCd": "A00422", "lectureCount": 202,
-          "departments": [
-            { "name": "경제학과 경제학", "code": "A00430", "catalogue": "경제학과",
-              "lectureCount": 39,
-              "lectures": [
-                { "subjectCd": "ECON3064", "name": "부동산경제분석",
-                  "credits": 3, "fieldGb": "05", "campus": "서울", "note": null }
-              ] }
-          ] }
-      ]
-    }
-  }
-}
-```
-
 `fieldGb` codes are expanded in `offerings.fieldGbLegend` (Korean + English).
