@@ -126,5 +126,3 @@ What it does:
 4. Departments are matched back to `colleges.json` names (`catalogue`); names
    the site has since renamed are handled by `RENAMES`, and anything still
    unmatched is reported as `! not offered this term`.
-
-`fieldGb` codes are expanded in `offerings.fieldGbLegend` (Korean + English).
