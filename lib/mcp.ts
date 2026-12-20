@@ -4,6 +4,8 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import type { ChatCompletionFunctionTool } from 'openai/resources/chat/completions'
 
 const MCP_SERVER_URL = process.env.MCP_SERVER_URL ?? 'http://127.0.0.1:3100/mcp'
+/** Shared secret for the deployed Worker (its MCP_TOKEN secret), if it has one. */
+const MCP_TOKEN = process.env.MCP_TOKEN
 
 /** Cap on a single tool result passed back to the model. */
 const MAX_RESULT_CHARS = 60_000
@@ -25,7 +27,11 @@ function connect(): Promise<Connection> {
   if (!_connection) {
     _connection = (async () => {
       const client = new Client({ name: 'chat-assistant', version: '1.0.0' })
-      await client.connect(new StreamableHTTPClientTransport(new URL(MCP_SERVER_URL)))
+      await client.connect(
+        new StreamableHTTPClientTransport(new URL(MCP_SERVER_URL), {
+          requestInit: MCP_TOKEN ? { headers: { Authorization: `Bearer ${MCP_TOKEN}` } } : undefined,
+        }),
+      )
       const { tools } = await client.listTools()
       return {
         client,

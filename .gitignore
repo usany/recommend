@@ -46,3 +46,4 @@ __pycache__
 mcp/.venv-workers
 mcp/python_modules
 mcp/pylock.toml
+.dev.vars*

@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n mcp,next -c blue,green \"npm:dev:mcp\" \"npm:dev:next\"",
-    "dev:mcp": "uv run mcp/server.py",
+    "dev:mcp": "uv run --directory mcp pywrangler dev --port 3100",
+    "deploy:mcp": "uv run --directory mcp pywrangler deploy",
+    "crawl:pages": "uv run mcp/crawl_pages.py",
     "dev:next": "next dev",
     "build": "next build",
     "start": "next start",
