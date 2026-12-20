@@ -518,6 +518,21 @@
     border-radius: 0;
   }
 
+  /* New chat on small screens: keep the greeting centered but pin the input to the bottom, within thumb reach */
+  .chatbot-container.is-new-chat {
+    justify-content: flex-start;
+
+    .messages-container {
+      flex: 1 1 auto;
+      justify-content: center;
+    }
+
+    .input-container {
+      margin: 0;
+      max-width: none;
+    }
+  }
+
   .message-bubble {
     max-width: 85%;
     padding: 10px 14px;
