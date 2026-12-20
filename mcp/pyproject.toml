@@ -1,0 +1,14 @@
+[project]
+name = "kyunghee-catalogue-mcp"
+version = "0.1.0"
+description = "Kyung Hee University catalogue MCP server on Cloudflare Python Workers"
+requires-python = ">=3.13"
+# No runtime dependencies on purpose: the Worker uses only the standard library
+# and the Workers runtime, which keeps its startup snapshot small.
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "workers-py",
+    "workers-runtime-sdk",
+]

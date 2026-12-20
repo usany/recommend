@@ -30,6 +30,7 @@
     "@types/react-dom": "^19.2.7",
     "babel-plugin-react-compiler": "^1.0.0",
     "concurrently": "^8.2.2",
-    "typescript": "~6.0.2"
+    "typescript": "~6.0.2",
+    "wrangler": "^4.176.0"
   }
 }

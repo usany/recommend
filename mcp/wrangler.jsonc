@@ -1,0 +1,12 @@
+{
+	"name": "kyunghee-catalogue-mcp",
+	"main": "src/entry.py",
+	"compatibility_flags": ["python_workers"],
+	"compatibility_date": "2026-12-19",
+	"observability": { "enabled": true },
+	// Bundle the catalogue data next to the Python modules so catalogue.py can
+	// read it from disk (wrangler only attaches .py files by default).
+	"rules": [{ "type": "Data", "globs": ["**/*.json"], "fallthrough": true }]
+	// Secret (optional, recommended): `uv run pywrangler secret put MCP_TOKEN`.
+	// When set, every request must send `Authorization: Bearer <MCP_TOKEN>`.
+}

@@ -40,3 +40,9 @@ AGENTS.md
 __pycache__
 .pytest_cache
 .venv
+
+# Cloudflare Python Worker (mcp/) build output
+.wrangler
+mcp/.venv-workers
+mcp/python_modules
+mcp/pylock.toml
