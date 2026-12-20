@@ -1,5 +1,5 @@
 [project]
-name = "kyunghee-catalogue-mcp"
+name = "recommend-mcp"
 version = "0.1.0"
 description = "Kyung Hee University catalogue MCP server on Cloudflare Python Workers"
 requires-python = ">=3.13"

@@ -27,7 +27,7 @@ from workers import Response, WorkerEntrypoint
 import catalogue
 from extract import decode_html, extract_text
 
-SERVER_INFO = {"name": "kyunghee-catalogue", "version": "2.0.0"}
+SERVER_INFO = {"name": "recommend", "version": "2.0.0"}
 PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 INSTRUCTIONS = catalogue.instructions()
 
