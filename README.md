@@ -1,13 +1,15 @@
 # Chat Assistant
 
 A Next.js chat UI backed by Groq (via the OpenAI SDK), with degree
-recommendations served by a separate Python MCP server.
+recommendations served by a separate Python MCP server running on Cloudflare
+Workers.
 
 ```
 Browser ──▶ Next.js /api/chat ──▶ Groq (tool-calling loop)
                          │
-                         └──▶ MCP client ──▶ Python MCP server (mcp/server.py)
-                                                  └──▶ colleges.json (+ offerings)
+                         └──▶ MCP client ──▶ Python Worker MCP server (mcp/src/entry.py)
+                                                  ├──▶ colleges.json (+ offerings)
+                                                  └──▶ pages.json (crawled homepages)
 ```
 
 The browser only talks to the Next.js API routes. The model is reached
@@ -17,7 +19,7 @@ The chat uses MCP as intended: on connect, `lib/mcp.ts` reads the server's
 instructions and discovers its tools with `listTools`, and the route offers
 those tools to the model as native tool definitions. The model picks the tools
 and arguments itself, in a loop of up to five rounds, and answers from their
-results. Adding or changing a tool in `mcp/server.py` needs no client change.
+results. Adding or changing a tool in `mcp/src/entry.py` needs no client change.
 How to use the tools (canonical Korean names, which tool fits which question,
 the department list) lives in the server's instructions and tool descriptions;
 the app prompt in `app/api/chat/route.ts` only covers presentation and
@@ -29,31 +31,58 @@ fetch other or internal addresses.
 
 ```sh
 pnpm install
-pnpm dev                  # runs the MCP server (uv) and `next dev` together
+pnpm dev                  # runs the MCP Worker locally and `next dev` together
 ```
 
-The MCP server uses `uv` (no venv, no requirements.txt — dependencies are
-declared inline in `mcp/server.py`) and serves http://127.0.0.1:3100/mcp. To
-run it on its own:
+`pnpm dev:mcp` runs the Worker on its own at http://127.0.0.1:3100/mcp, in the
+local Workers runtime (`pywrangler dev`; needs `uv` and Node). Put a
+`MCP_TOKEN=...` line in `mcp/.dev.vars` (git-ignored) to test the token check.
+
+## MCP server (Cloudflare Python Worker)
+
+`mcp/` is a Python Worker: `src/entry.py` speaks MCP's Streamable HTTP
+transport statelessly (JSON responses, no sessions or SSE) at `/mcp`, and
+`src/catalogue.py` holds the tool logic. It uses only the standard library, so
+there is nothing to vendor and the startup snapshot stays small. The data files
+in `mcp/src/` are bundled with the Worker and parsed once at deploy time.
+
+Only `fetch_text` fetches live. `get_department` and `get_curriculum` serve
+`mcp/src/pages.json`, a copy of each department's homepage intro and curriculum
+pages made by `mcp/crawl_pages.py`. Scraping those sites on every request would
+not fit the Workers free plan's 10 ms CPU limit, and some of them need
+certificate checks turned off, which a Worker cannot do. Refresh the copy now
+and then, then redeploy:
 
 ```sh
-uv run mcp/server.py
+pnpm crawl:pages                  # all departments (uv run mcp/crawl_pages.py)
+uv run mcp/crawl_pages.py 수학과   # just some, merged into pages.json
+pnpm deploy:mcp
+```
+
+Deploy:
+
+```sh
+npx wrangler login                                   # once
+pnpm deploy:mcp                                      # uv run pywrangler deploy, in mcp/
+cd mcp && uv run pywrangler secret put MCP_TOKEN     # recommended: require a token
 ```
 
 ## Production
 
 ```sh
-uv run mcp/server.py
+pnpm deploy:mcp
 pnpm build
 pnpm start
 ```
 
-Set `GROQ_KEY` (and optionally `GROQ_MODEL`), plus `MCP_SERVER_URL`, in `.env`.
+Set `GROQ_KEY` (and optionally `GROQ_MODEL`), plus `MCP_SERVER_URL` (the
+Worker's `https://<name>.<subdomain>.workers.dev/mcp`) and `MCP_TOKEN` (if the
+Worker has that secret), in `.env`.
 
 ## Study recommendations
 
 When the user asks what to study (e.g. "what should I study?", "recommend a
-major"), the model calls the `search_catalogue` MCP tool (`mcp/server.py`) with
+major"), the model calls the `search_catalogue` MCP tool (`mcp/src/entry.py`) with
 a Korean summary of the interest, which ranks departments in `colleges.json`,
 together with `get_catalogue` for related departments. The app prompt asks for
 at least three degrees — leading with the direct matches and filling in with
@@ -106,7 +135,7 @@ The merge is textual: only the trailing `offerings` member is rewritten, so the
 hand-curated `departments` section keeps its formatting.
 When a user asks which lectures a department offers ("what lectures does the
 Big Data department have?"), the model calls the `get_lectures` MCP tool
-(`mcp/server.py`) — a read of the `offerings` data, not a website scrape — and
+(`mcp/src/entry.py`) — a read of the `offerings` data, not a website scrape — and
 answers with the course list, translating Korean course titles to English when
 the user writes in English.
 
