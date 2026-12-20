@@ -11,8 +11,7 @@
   flex-direction: column;
   gap: 12px;
   padding: 16px 12px;
-  /* Translucent tint layered over the solid page bg so the menu is fully opaque */
-  background: linear-gradient(var(--social-bg), var(--social-bg)), var(--bg);
+  background: var(--social-bg);
   border-right: 1px solid var(--border);
   overflow-y: auto;
 }
@@ -364,6 +363,7 @@
 
 .typing-indicator {
   display: flex;
+  justify-content: center;
   gap: 4px;
   padding: 2px;
 
@@ -517,21 +517,6 @@
   .chatbot-container {
     max-width: 100%;
     border-radius: 0;
-  }
-
-  /* New chat on small screens: keep the greeting centered but pin the input to the bottom, within thumb reach */
-  .chatbot-container.is-new-chat {
-    justify-content: flex-start;
-
-    .messages-container {
-      flex: 1 1 auto;
-      justify-content: center;
-    }
-
-    .input-container {
-      margin: 0;
-      max-width: none;
-    }
   }
 
   .message-bubble {
