@@ -11,7 +11,8 @@
   flex-direction: column;
   gap: 12px;
   padding: 16px 12px;
-  background: var(--social-bg);
+  /* Translucent tint layered over the solid page bg so the menu is fully opaque */
+  background: linear-gradient(var(--social-bg), var(--social-bg)), var(--bg);
   border-right: 1px solid var(--border);
   overflow-y: auto;
 }
