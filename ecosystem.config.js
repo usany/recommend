@@ -7,14 +7,14 @@
 // Needs Node 20.19+ / 22.12+ (require of ES modules).
 export const apps = [
   {
-    name: 'mcp',
+    name: 'server',
     script: 'uv', // use the absolute path (`which uv`) if pm2 can't find it
     args: 'run mcp/server.py',
     interpreter: 'none',
     env: { HOST: '127.0.0.1', PORT: '3100' },
   },
   {
-    name: 'web',
+    name: 'client',
     script: 'node_modules/next/dist/bin/next',
     args: 'start',
     env: { NODE_ENV: 'production', PORT: '3000', HOSTNAME: '0.0.0.0' },
