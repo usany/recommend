@@ -236,10 +236,12 @@ export default function Page() {
       if (typeof data.message !== 'string') {
         throw new Error('The server returned an unexpected response.')
       }
+      // Capture the narrowed value: narrowing of data.message doesn't carry into the updater closure.
+      const reply: string = data.message
 
       const botMessage: Message = {
         id: (Date.now() + 1).toString(),
-        text: data.message,
+        text: reply,
         sender: 'bot',
         timestamp: new Date(),
       }
@@ -250,7 +252,7 @@ export default function Page() {
         history: [
           ...chat.history,
           { role: 'user', content: userInput },
-          { role: 'assistant', content: data.message },
+          { role: 'assistant', content: reply },
         ],
         messages: [...chat.messages, botMessage],
         updatedAt: Date.now(),
