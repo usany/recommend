@@ -20,8 +20,8 @@ git commit -m "<prefix>: <short description>"
 
 Respect `.gitignore` (never force-add `.env` or secrets), use an appropriate
 conventional-commit prefix (`feat:`, `fix:`, `docs:`, `style:`, `refactor:`,
-`chore:`, `wip:`) matching the change, and prefer a work branch over `main`
-for auto-commits. See `.claude/skills/auto-commit/SKILL.md` for details.
+`chore:`, `wip:`) matching the change. Commit on the current branch; do not
+create a new branch for auto-commits. See `.claude/skills/auto-commit/SKILL.md` for details.
 
 Commit directly and do **not** ask for permission or confirmation before
 committing.
