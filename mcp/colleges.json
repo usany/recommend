@@ -1,11 +1,11 @@
 {
   "collegeAliases": {
-    "문과대학": ["liberal arts", "humanities", "college of liberal arts"],
-    "정경대학": ["college of politics and economics", "politics and economics", "social sciences"],
-    "경영대학": ["business school", "college of business", "college of business administration"],
-    "호텔관광대학": ["hotel and tourism", "tourism college", "hospitality"],
-    "이과대학": ["college of science", "college of natural sciences", "science"],
-    "생활과학대학": ["college of human ecology", "human ecology", "living science"]
+    "문과대학": "college of humanities",
+    "정경대학": "college of politics and economics",
+    "경영대학": "college of management",
+    "호텔관광대학": "college of hotel & tourism management",
+    "이과대학": "college of sciences",
+    "생활과학대학": "college of human ecology"
   },
   "departments": {
     "국어국문학과": {"college": "문과대학", "url": "https://gukmun.khu.ac.kr", "credits1": 39, "credits2": 21, "aliases": ["korean language and literature", "korean literature", "korean"]},
